@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eef2ef">
+  <title>사자성어 한자 학습</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1f2d3a;
+      --paper: #ffffff;
+      --canvas: #f4f5f2;
+      --soft: #f7f8f6;
+      --line: #d9ded8;
+      --muted: #5f6d69;
+      --accent: #1f6358;
+      --good: #1f7a4a;
+      --good-bg: #edf7f0;
+      --bad: #b3423f;
+      --bad-bg: #fbeeed;
+      --gap: 8px;
+      --pad: 16px;
+      --hanja-size: 44px;
+      --hanja-font: "맑은 고딕", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      font-family: "맑은 고딕", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      color: var(--ink);
+    }
+    *, *::before, *::after { box-sizing: border-box; font-weight: 400; }
+    * { scrollbar-width: none; -ms-overflow-style: none; }
+    *::-webkit-scrollbar { display: none; }
+    [hidden] { display: none !important; }
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    body {
+      margin: 0; padding: var(--pad); min-height: 100vh;
+      background: var(--canvas); display: flex; justify-content: center; align-items: flex-start;
+    }
+    button { font: inherit; color: inherit; }
+
+    .page { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: var(--pad); }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: var(--gap); }
+    .brand { margin: 0; font-size: 16px; color: var(--ink); }
+    .ghost-button {
+      min-height: 40px; padding: 0 var(--pad); border: 1px solid var(--line); border-radius: 10px;
+      background: var(--paper); font-size: 14px; cursor: pointer;
+    }
+    .ghost-button:hover { border-color: var(--accent); color: var(--accent); }
+
+    .quiz-card {
+      display: flex; flex-direction: column; gap: 12px; padding: var(--pad);
+      border: 1px solid var(--line); border-radius: 16px; background: var(--paper);
+    }
+
+    /* 문제 영역: 정답 확인 후 같은 자리에 풀이가 덧붙는다 */
+    .prompt {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+      min-height: 112px; padding: var(--pad);
+      border: 1px solid var(--line); border-radius: 12px; background: var(--soft); text-align: center;
+    }
+    .hanja-line { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 6px 14px; }
+    .seg { display: inline-flex; align-items: flex-start; gap: 6px; }
+    .glyph { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; min-width: var(--hanja-size); }
+    .glyph-char {
+      display: block; padding-bottom: 2px; border-bottom: 3px solid transparent;
+      font-family: var(--hanja-font);
+      font-size: var(--hanja-size); line-height: 1.2;
+    }
+    .glyph.target .glyph-char { border-bottom-color: var(--accent); }
+    .punct { font-size: calc(var(--hanja-size) * .6); line-height: 1.2; color: var(--muted); }
+    .glyph-note { font-size: 12px; line-height: 1.3; color: var(--muted); white-space: nowrap; }
+    .prompt.long { --hanja-size: 30px; }
+    .meaning-text { margin: 0; font-size: 18px; line-height: 1.55; word-break: keep-all; }
+    .pair-text { margin: 0; font-size: 24px; line-height: 1.4; }
+    .prompt-reveal { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; padding-top: 10px; border-top: 1px solid var(--line); }
+    .prompt-reading { margin: 0; font-size: 16px; line-height: 1.4; color: var(--accent); }
+    .prompt-desc { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); word-break: keep-all; }
+
+    .instruction { margin: 0; font-size: 15px; line-height: 1.5; color: var(--muted); word-break: keep-all; }
+
+    /* 보기 */
+    .answers { display: grid; grid-template-columns: 1fr; gap: var(--gap); }
+    .option {
+      position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 12px; row-gap: 4px; align-items: center;
+      padding: 10px 12px; min-height: 52px;
+      border: 1px solid var(--line); border-radius: 12px; background: var(--paper); cursor: pointer;
+    }
+    .option input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    .option:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+    .option:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .opt-num {
+      grid-row: 1; grid-column: 1; width: 32px; height: 32px; display: grid; place-items: center;
+      border: 1px solid var(--line); border-radius: 10px; background: var(--soft);
+      font-size: 15px; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums;
+    }
+    .option:has(input:checked) .opt-num { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+    .option.correct .opt-num, .option.correct:has(input:checked) .opt-num { background: var(--good); border-color: var(--good); color: var(--paper); }
+    .option.wrong .opt-num, .option.wrong:has(input:checked) .opt-num { background: var(--bad); border-color: var(--bad); color: var(--paper); }
+    .opt-main { grid-row: 1; grid-column: 2; font-size: 16px; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
+    .opt-main.hanja {
+      font-family: var(--hanja-font);
+      font-size: 22px;
+    }
+    .opt-detail { grid-row: 2; grid-column: 2; font-size: 14px; line-height: 1.5; color: var(--muted); word-break: keep-all; }
+    .opt-detail .dh {
+      font-family: var(--hanja-font);
+      font-size: 18px; color: var(--ink); margin-right: 6px;
+    }
+    .option.is-done { cursor: default; }
+    .option.is-done:not(.correct):not(.wrong) { opacity: .75; }
+    .option.correct, .option.correct:has(input:checked) { border-color: var(--good); box-shadow: inset 0 0 0 1px var(--good); background: var(--good-bg); }
+    .option.wrong, .option.wrong:has(input:checked) { border-color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); background: var(--bad-bg); }
+
+    .feedback { margin: 0; min-height: 20px; font-size: 15px; line-height: 1.4; }
+    .feedback.ok { color: var(--good); }
+    .feedback.no { color: var(--bad); }
+    .actions { display: flex; justify-content: flex-end; }
+    .button {
+      min-height: 46px; padding: 0 22px; border: 1px solid var(--ink); border-radius: 10px;
+      background: var(--ink); color: var(--paper); font-size: 15px; cursor: pointer;
+    }
+    .button:focus-visible, .ghost-button:focus-visible, .close-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* 단어장 */
+    dialog {
+      width: min(92vw, 640px); max-height: 85vh; padding: 0; border: 1px solid var(--line); border-radius: 16px;
+      background: var(--paper); color: var(--ink); overflow: hidden;
+    }
+    dialog[open] { display: flex; flex-direction: column; }
+    dialog::backdrop { background: rgb(20 30 36 / 45%); }
+    .dialog-header { flex: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: 12px var(--pad); border-bottom: 1px solid var(--line); }
+    .dialog-header h2 { margin: 0; font-size: 18px; }
+    .close-button { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); font-size: 20px; line-height: 1; cursor: pointer; }
+    .vocabulary-list { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--gap); padding: var(--pad); overflow-y: auto; }
+    .vocab-section-title { margin: 8px 0 0; font-size: 16px; }
+    .vocab-entry { padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); }
+    .vocab-entry h3 { margin: 0; font-size: 20px; line-height: 1.4; font-family: var(--hanja-font); }
+    .vocab-entry h3 .rd { font-family: inherit; font-family: "맑은 고딕", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; font-size: 14px; color: var(--muted); margin-left: 6px; }
+    .vocab-entry p { margin: 6px 0 8px; font-size: 14px; line-height: 1.5; color: var(--muted); word-break: keep-all; }
+    .vocab-chars { display: flex; flex-wrap: wrap; gap: 6px; }
+    .vocab-char { padding: 4px 8px; border-radius: 8px; background: #e9eeeb; font-size: 13px; line-height: 1.4; }
+    .vocab-hanja { font-family: var(--hanja-font); font-size: 16px; }
+
+    @media (max-width: 400px) {
+      :root { --hanja-size: 38px; --pad: 14px; }
+      .prompt.long { --hanja-size: 26px; }
+    }
+
+    /* ===== 플랫 디자인: 테두리·그림자 없이 면과 색으로만 구분 ===== */
+    :root {
+      --canvas: #eef2ef;
+      --soft: #f1f4f2;
+      --fill: #e4eae7;
+      --select: #d5e4de;
+      --good-bg: #dff1e6;
+      --bad-bg: #f8dfdd;
+      --radius: 12px;
+    }
+    .ghost-button { border: 0; border-radius: var(--radius); background: var(--fill); transition: background-color .2s ease, color .2s ease, transform .15s ease; }
+    .ghost-button:hover { background: var(--accent); color: var(--paper); }
+    .ghost-button:active, .button:active, .close-button:active { transform: scale(.96); }
+    .quiz-card { border: 0; border-radius: 16px; }
+    .prompt { border: 0; border-radius: var(--radius); background: var(--soft); }
+    .prompt-reveal { border-top: 0; padding-top: 6px; }
+    .option { border: 0; border-radius: var(--radius); background: var(--soft); transition: background-color .2s ease, transform .15s ease, opacity .25s ease; }
+    .option:not(.is-done):hover { background: var(--fill); }
+    .option:not(.is-done):active { transform: scale(.985); }
+    .option:has(input:checked) { border: 0; box-shadow: none; background: var(--select); }
+    .option.correct, .option.correct:has(input:checked) { border: 0; box-shadow: none; background: var(--good-bg); }
+    .option.wrong, .option.wrong:has(input:checked) { border: 0; box-shadow: none; background: var(--bad-bg); }
+    .opt-num { border: 0; border-radius: 8px; background: var(--fill); transition: background-color .2s ease, color .2s ease, transform .2s ease; }
+    .option:has(input:checked) .opt-num { border: 0; }
+    .option.correct .opt-num, .option.correct:has(input:checked) .opt-num,
+    .option.wrong .opt-num, .option.wrong:has(input:checked) .opt-num { border: 0; }
+    .button { border: 0; border-radius: var(--radius); background: var(--accent); transition: background-color .2s ease, transform .15s ease; }
+    .button:hover { background: #17504a; }
+    dialog { border: 0; border-radius: 16px; }
+    .dialog-header { border-bottom: 0; background: var(--soft); }
+    .close-button { border: 0; border-radius: 10px; background: var(--fill); transition: background-color .2s ease, transform .15s ease; }
+    .close-button:hover { background: var(--select); }
+    .vocab-entry { border: 0; border-radius: var(--radius); }
+    .vocab-char { background: var(--fill); }
+
+    /* ===== 애니메이션: 투명도·크기·색상만 사용 (x, y 좌표 변화 없음) ===== */
+    @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes pop { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: scale(1); } }
+    @keyframes pulse { 0% { transform: scale(1); } 40% { transform: scale(1.03); } 100% { transform: scale(1); } }
+    @keyframes blink { 0%, 100% { opacity: 1; } 25%, 75% { opacity: .45; } 50% { opacity: 1; } }
+    @keyframes underline { 0%, 100% { border-bottom-color: var(--accent); } 50% { border-bottom-color: #a9cdc4; } }
+
+    .quiz-card.enter .instruction { animation: fade .4s ease; }
+    .prompt > * { animation: pop .35s ease backwards; }
+    .glyph.target .glyph-char { animation: underline 1.6s ease-in-out infinite; }
+    .option { animation: pop .3s ease backwards; }
+    .option:nth-child(2) { animation-delay: .05s; }
+    .option:nth-child(3) { animation-delay: .1s; }
+    .option:nth-child(4) { animation-delay: .15s; }
+    .option:nth-child(5) { animation-delay: .2s; }
+    .option.correct { animation: pulse .4s ease; }
+    .option.wrong { animation: blink .5s ease; }
+    .option.correct .opt-num { animation: pop .35s ease; }
+    .reveal-only { animation: fade .4s ease; }
+    .feedback.ok, .feedback.no { animation: pop .3s ease; }
+    dialog[open] { animation: fade .25s ease; }
+    dialog[open]::backdrop { animation: fade .25s ease; }
+    .vocab-entry { animation: fade .3s ease backwards; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <h1 class="brand">사자성어 한자 학습</h1>
+      <button class="ghost-button" id="open-vocabulary" type="button">단어장</button>
+    </header>
+    <section class="quiz-card" id="card">
+      <div class="prompt" id="prompt"></div>
+      <p class="instruction" id="instruction"></p>
+      <div class="answers" id="answers"></div>
+      <p class="feedback" id="feedback" role="status" aria-live="polite"></p>
+      <div class="actions">
+        <button class="button" id="submit" type="button">정답 확인</button>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="vocabulary-dialog" aria-labelledby="vocabulary-title">
+    <div class="dialog-header">
+      <h2 id="vocabulary-title">사자성어·한자 단어장</h2>
+      <button class="close-button" id="close-vocabulary" type="button" aria-label="단어장 닫기">×</button>
+    </div>
+    <div class="vocabulary-list" id="vocabulary-list"></div>
+  </dialog>
+
+  <script>
+    "use strict";
+
+    const idioms = [
+      { hanja: "伯牙絕絃", meaning: "자기를 알아주는 참다운 벗의 죽음을 슬퍼하다.", characters: [
+        { hanja: "伯", reading: "백", meaning: "맏" }, { hanja: "牙", reading: "아", meaning: "어금니" },
+        { hanja: "絕", reading: "절", meaning: "끊을" }, { hanja: "絃", reading: "현", meaning: "줄" } ] },
+      { hanja: "水魚之交", meaning: "아주 친밀하여 떨어질 수 없는 사이.", characters: [
+        { hanja: "水", reading: "수", meaning: "물" }, { hanja: "魚", reading: "어", meaning: "물고기" },
+        { hanja: "之", reading: "지", meaning: "어조사(~의)" }, { hanja: "交", reading: "교", meaning: "사귈" } ] },
+      { hanja: "莫逆之友", meaning: "허물 없이 친한 친구.", characters: [
+        { hanja: "莫", reading: "막", meaning: "없을" }, { hanja: "逆", reading: "역", meaning: "거스를" },
+        { hanja: "之", reading: "지", meaning: "어조사(~하는)" }, { hanja: "友", reading: "우", meaning: "벗" } ] },
+      { hanja: "竹馬故友", meaning: "어릴 때부터 함께 놀며 자란 친구.", characters: [
+        { hanja: "竹", reading: "죽", meaning: "대나무" }, { hanja: "馬", reading: "마", meaning: "말" },
+        { hanja: "故", reading: "고", meaning: "옛" }, { hanja: "友", reading: "우", meaning: "벗" } ] },
+      { hanja: "自初至終", meaning: "처음부터 끝까지.", characters: [
+        { hanja: "自", reading: "자", meaning: "로부터" }, { hanja: "初", reading: "초", meaning: "처음" },
+        { hanja: "至", reading: "지", meaning: "이를" }, { hanja: "終", reading: "종", meaning: "마칠" } ] },
+      { hanja: "有朋, 自遠方來, 不亦樂乎?", meaning: "먼 곳에서 벗이 나를 만나러 오면 매우 즐겁다.", characters: [
+        { hanja: "有", reading: "유", meaning: "있을" }, { hanja: "朋", reading: "붕", meaning: "벗" },
+        { hanja: "自", reading: "자", meaning: "로부터" }, { hanja: "遠", reading: "원", meaning: "멀" },
+        { hanja: "方", reading: "방", meaning: "곳" }, { hanja: "來", reading: "래", meaning: "올" },
+        { hanja: "不", reading: "불", meaning: "아닐" }, { hanja: "亦", reading: "역", meaning: "또" },
+        { hanja: "樂", reading: "락", meaning: "즐거울" }, { hanja: "乎", reading: "호", meaning: "어조사" } ] },
+      { hanja: "知己之友", meaning: "나의 마음과 가치를 알아주는 벗.", characters: [
+        { hanja: "知", reading: "지", meaning: "알" }, { hanja: "己", reading: "기", meaning: "나" },
+        { hanja: "之", reading: "지", meaning: "어조사(~하는)" }, { hanja: "友", reading: "우", meaning: "벗" } ] },
+      { hanja: "朋友有信", meaning: "친구 사이에는 신뢰가 중요하다.", characters: [
+        { hanja: "朋", reading: "붕", meaning: "벗" }, { hanja: "友", reading: "우", meaning: "벗" },
+        { hanja: "有", reading: "유", meaning: "있을" }, { hanja: "信", reading: "신", meaning: "믿을" } ] },
+      { hanja: "管鮑之交", meaning: "나를 이해해주는 친구.", characters: [
+        { hanja: "管", reading: "관", meaning: "대롱" }, { hanja: "鮑", reading: "포", meaning: "절인고기" },
+        { hanja: "之", reading: "지", meaning: "어조사(~의)" }, { hanja: "交", reading: "교", meaning: "사귈" } ] },
+      { hanja: "金蘭之交", meaning: "고상하고 단단한 친구 사이.", characters: [
+        { hanja: "金", reading: "금", meaning: "쇠" }, { hanja: "蘭", reading: "란", meaning: "난초" },
+        { hanja: "之", reading: "지", meaning: "어조사(~하는)" }, { hanja: "交", reading: "교", meaning: "사귈" } ] },
+      { hanja: "刎頸之交", meaning: "친구를 위해 목숨을 줄 수 있는 사이.", characters: [
+        { hanja: "刎", reading: "문", meaning: "찌를" }, { hanja: "頸", reading: "경", meaning: "목" },
+        { hanja: "之", reading: "지", meaning: "어조사(~하는)" }, { hanja: "交", reading: "교", meaning: "사귈" } ] },
+      { hanja: "金石之交", meaning: "변함없는 친구 사이.", characters: [
+        { hanja: "金", reading: "금", meaning: "쇠" }, { hanja: "石", reading: "석", meaning: "돌" },
+        { hanja: "之", reading: "지", meaning: "어조사(~하는)" }, { hanja: "交", reading: "교", meaning: "사귈" } ] },
+      { hanja: "仁者無敵", meaning: "어진 사람은 남에게 덕을 베풂으로써 모든 사람의 사랑을 받기에 적이 없다.", characters: [
+        { hanja: "仁", reading: "인", meaning: "어질" }, { hanja: "者", reading: "자", meaning: "사람" },
+        { hanja: "無", reading: "무", meaning: "없을" }, { hanja: "敵", reading: "적", meaning: "대적할" } ] },
+      { hanja: "我田引水", meaning: "내 밭에만 물을 끌어 당기다; 이기적이다.", characters: [
+        { hanja: "我", reading: "아", meaning: "나" }, { hanja: "田", reading: "전", meaning: "밭" },
+        { hanja: "引", reading: "인", meaning: "끌" }, { hanja: "水", reading: "수", meaning: "물" } ] },
+      { hanja: "易地思之", meaning: "상대방의 처지에서 생각해 보다.", characters: [
+        { hanja: "易", reading: "역", meaning: "바꿀" }, { hanja: "地", reading: "지", meaning: "처지" },
+        { hanja: "思", reading: "사", meaning: "생각할" }, { hanja: "之", reading: "지", meaning: "그것" } ] },
+      { hanja: "禮義廉恥", meaning: "예절, 의리, 청렴, 부끄러움을 아는 태도.", characters: [
+        { hanja: "禮", reading: "예", meaning: "예절" }, { hanja: "義", reading: "의", meaning: "옳을" },
+        { hanja: "廉", reading: "렴", meaning: "청렴할" }, { hanja: "恥", reading: "치", meaning: "부끄러워할" } ] },
+      { hanja: "辭讓之心", meaning: "겸손하여 남에게 받지 않거나, 남에게 양보하는 마음.", characters: [
+        { hanja: "辭", reading: "사", meaning: "사양할" }, { hanja: "讓", reading: "양", meaning: "사양할" },
+        { hanja: "之", reading: "지", meaning: "어조사(~하는)" }, { hanja: "心", reading: "심", meaning: "마음" } ] },
+      { hanja: "泰山, 不讓土壤. 故, 能成其大.", meaning: "태산은 흙을 사양하지 않는다. 그러므로 그 거대함을 이룰 수 있다.", characters: [
+        { hanja: "泰", reading: "태", meaning: "클" }, { hanja: "山", reading: "산", meaning: "산" },
+        { hanja: "不", reading: "불", meaning: "아닐" }, { hanja: "讓", reading: "양", meaning: "사양할" },
+        { hanja: "土", reading: "토", meaning: "흙" }, { hanja: "壤", reading: "양", meaning: "흙덩이" },
+        { hanja: "故", reading: "고", meaning: "까닭" }, { hanja: "能", reading: "능", meaning: "능할" },
+        { hanja: "成", reading: "성", meaning: "이룰" }, { hanja: "其", reading: "기", meaning: "그" },
+        { hanja: "大", reading: "대", meaning: "큰" } ] },
+      { hanja: "河海, 不擇細流. 故, 能就其深.", meaning: "황하와 바다는 가는 물줄기를 가리지 않는다. 그러므로 그 깊음을 이룰 수 있다.", characters: [
+        { hanja: "河", reading: "하", meaning: "강" }, { hanja: "海", reading: "해", meaning: "바다" },
+        { hanja: "不", reading: "불", meaning: "아닐" }, { hanja: "擇", reading: "택", meaning: "가릴" },
+        { hanja: "細", reading: "세", meaning: "가늘" }, { hanja: "流", reading: "류", meaning: "흐를" },
+        { hanja: "故", reading: "고", meaning: "까닭" }, { hanja: "能", reading: "능", meaning: "능할" },
+        { hanja: "就", reading: "취", meaning: "이룰" }, { hanja: "其", reading: "기", meaning: "그" },
+        { hanja: "深", reading: "심", meaning: "깊을" } ] },
+      { hanja: "出告反面", meaning: "밖에 나갈 때는 부모님께 가는 곳을 알려드리고 돌아와서는 부모님을 뵙고 귀가했음을 알려드리다.", characters: [
+        { hanja: "出", reading: "출", meaning: "나갈" }, { hanja: "告", reading: "곡", meaning: "아뢸" },
+        { hanja: "反", reading: "반", meaning: "돌아킬" }, { hanja: "面", reading: "면", meaning: "뵐" } ] },
+      { hanja: "父慈子孝", meaning: "부모는 자식을 사랑하고 자식은 부모님께 효도하다.", characters: [
+        { hanja: "父", reading: "부", meaning: "아버지" }, { hanja: "慈", reading: "자", meaning: "사랑" },
+        { hanja: "子", reading: "자", meaning: "아들" }, { hanja: "孝", reading: "효", meaning: "효도" } ] },
+      { hanja: "兄友弟恭", meaning: "형은 아우를 사랑하고 아우는 형을 공경하다.", characters: [
+        { hanja: "兄", reading: "형", meaning: "형" }, { hanja: "友", reading: "우", meaning: "우애" },
+        { hanja: "弟", reading: "제", meaning: "아우" }, { hanja: "恭", reading: "공", meaning: "공경할" } ] },
+      { hanja: "家和萬事成", meaning: "집안이 화목하면 모든 일이 이루어진다.", characters: [
+        { hanja: "家", reading: "가", meaning: "집" }, { hanja: "和", reading: "화", meaning: "화목할" },
+        { hanja: "萬", reading: "만", meaning: "일만" }, { hanja: "事", reading: "사", meaning: "일" },
+        { hanja: "成", reading: "성", meaning: "이룰" } ] },
+      { hanja: "風樹之嘆", meaning: "효도를 다하지 못하고 부모를 잃은 자식의 슬픔.", characters: [
+        { hanja: "風", reading: "풍", meaning: "바람" }, { hanja: "樹", reading: "수", meaning: "나무" },
+        { hanja: "之", reading: "지", meaning: "어조사(~의)" }, { hanja: "嘆", reading: "탄", meaning: "한탄할" } ] },
+      { hanja: "反哺之孝", meaning: "자녀가 부모를 경제적으로 돌보는 상황.", characters: [
+        { hanja: "反", reading: "반", meaning: "돌이킬" }, { hanja: "哺", reading: "포", meaning: "먹일" },
+        { hanja: "之", reading: "지", meaning: "어조사(~하는)" }, { hanja: "孝", reading: "효", meaning: "효도" } ] },
+      { hanja: "凡一家之人, 務相雍睦.", meaning: "무릇 한 집안의 사람들은 서로 화목하는 것에 힘써야 한다.", characters: [
+        { hanja: "凡", reading: "범", meaning: "무릇" }, { hanja: "一", reading: "일", meaning: "한" },
+        { hanja: "家", reading: "가", meaning: "집" }, { hanja: "之", reading: "지", meaning: "어조사(~의)" },
+        { hanja: "人", reading: "인", meaning: "사람" }, { hanja: "務", reading: "무", meaning: "힘쓸" },
+        { hanja: "相", reading: "상", meaning: "서로" }, { hanja: "雍", reading: "옹", meaning: "화목할" },
+        { hanja: "睦", reading: "목", meaning: "화목할" } ] },
+      { hanja: "其心和平, 則家內吉善之事, 必集.", meaning: "그 마음이 화평하면 곧 집안에 좋은 일들이 반드시 모일 것이다.", characters: [
+        { hanja: "其", reading: "기", meaning: "그" }, { hanja: "心", reading: "심", meaning: "마음" },
+        { hanja: "和", reading: "화", meaning: "화목할" }, { hanja: "平", reading: "평", meaning: "평온할" },
+        { hanja: "則", reading: "즉", meaning: "곧" }, { hanja: "家", reading: "가", meaning: "집" },
+        { hanja: "內", reading: "내", meaning: "안" }, { hanja: "吉", reading: "길", meaning: "길할" },
+        { hanja: "善", reading: "선", meaning: "좋을" }, { hanja: "之", reading: "지", meaning: "어조사(~하는)" },
+        { hanja: "事", reading: "사", meaning: "일" }, { hanja: "必", reading: "필", meaning: "반드시" },
+        { hanja: "集", reading: "집", meaning: "모일" } ] },
+      { hanja: "昏定晨省", meaning: "저녁에 부모님의 잠자리를 봐드리고 새벽에 살핀다.", characters: [
+        { hanja: "昏", reading: "혼", meaning: "저녁" }, { hanja: "定", reading: "정", meaning: "정할" },
+        { hanja: "晨", reading: "신", meaning: "새벽" }, { hanja: "省", reading: "성", meaning: "살필" } ] },
+      { hanja: "望雲之情", meaning: "타향이나 타국에서 부모님을 그리워하다.", characters: [
+        { hanja: "望", reading: "망", meaning: "바라볼" }, { hanja: "雲", reading: "운", meaning: "구름" },
+        { hanja: "之", reading: "지", meaning: "어조사(~하는)" }, { hanja: "情", reading: "정", meaning: "뜻" } ] },
+      { hanja: "父傳子傳", meaning: "부모는 자식의 본보기가 된다.", characters: [
+        { hanja: "父", reading: "부", meaning: "아버지" }, { hanja: "傳", reading: "전", meaning: "전할" },
+        { hanja: "子", reading: "자", meaning: "아들" }, { hanja: "傳", reading: "전", meaning: "전할" } ] },
+      { hanja: "百年偕老", meaning: "부부가 함께 사이좋게 늙어가다.", characters: [
+        { hanja: "百", reading: "백", meaning: "일백" }, { hanja: "年", reading: "년", meaning: "해" },
+        { hanja: "偕", reading: "해", meaning: "함께" }, { hanja: "老", reading: "로", meaning: "늙을" } ] },
+      { hanja: "吉凶禍福", meaning: "", characters: [
+        { hanja: "吉", reading: "길", meaning: "길할" }, { hanja: "凶", reading: "흉", meaning: "흉할" },
+        { hanja: "禍", reading: "화", meaning: "재앙" }, { hanja: "福", reading: "복", meaning: "복" } ] },
+      { hanja: "有備無患", meaning: "무엇이든 미리 준비가 되어 있으면 걱정할 것이 없다.", characters: [
+        { hanja: "有", reading: "유", meaning: "있을" }, { hanja: "備", reading: "비", meaning: "갖출" },
+        { hanja: "無", reading: "무", meaning: "없을" }, { hanja: "患", reading: "환", meaning: "근심" } ] },
+      { hanja: "晩時之歎", meaning: "시기에 늦어 기회를 놓쳤음을 안타까워하는 탄식.", characters: [
+        { hanja: "晩", reading: "만", meaning: "늦을" }, { hanja: "時", reading: "시", meaning: "때" },
+        { hanja: "之", reading: "지", meaning: "어조사(~의)" }, { hanja: "歎", reading: "탄", meaning: "탄식할" } ] },
+      { hanja: "居安思危", meaning: "편안할 때에도 위험과 곤란이 닥칠 것을 생각하며 잊지 말고 미리 대비해야 한다.", characters: [
+        { hanja: "居", reading: "거", meaning: "살" }, { hanja: "安", reading: "안", meaning: "편안할" },
+        { hanja: "思", reading: "사", meaning: "생각할" }, { hanja: "危", reading: "위", meaning: "위태로울" } ] },
+      { hanja: "萬全之策", meaning: "실패의 위험이 없는 아주 안전하고 완전한", characters: [
+        { hanja: "萬", reading: "만", meaning: "일만" }, { hanja: "全", reading: "전", meaning: "온전할" },
+        { hanja: "之", reading: "지", meaning: "어조사(~하는)" }, { hanja: "策", reading: "책", meaning: "꾀" } ] },
+      { hanja: "人無遠慮, 必有近憂.", meaning: "사람이 멀리 생각하지 않으면 반드시 가까운 근심이 생긴다.", characters: [
+        { hanja: "人", reading: "인", meaning: "사람" }, { hanja: "無", reading: "무", meaning: "없을" },
+        { hanja: "遠", reading: "원", meaning: "멀" }, { hanja: "慮", reading: "려", meaning: "생각할" },
+        { hanja: "必", reading: "필", meaning: "반드시" }, { hanja: "有", reading: "유", meaning: "있을" },
+        { hanja: "近", reading: "근", meaning: "가까울" }, { hanja: "憂", reading: "우", meaning: "근심" } ] },
+      { hanja: "戰戰兢兢, 如臨深淵, 如履薄氷.", meaning: "두려워서 벌벌 떨며 조심하기를 깊은 연못에 가까이 가는 것과 같이 하고 얇은 얼음을 밟는 것과 같이 해야 한다.", characters: [
+        { hanja: "戰", reading: "전", meaning: "두려워할" }, { hanja: "戰", reading: "전", meaning: "두려워할" },
+        { hanja: "兢", reading: "긍", meaning: "떨릴" }, { hanja: "兢", reading: "긍", meaning: "떨릴" },
+        { hanja: "如", reading: "여", meaning: "같을" }, { hanja: "臨", reading: "림", meaning: "임할" },
+        { hanja: "深", reading: "심", meaning: "깊을" }, { hanja: "淵", reading: "연", meaning: "못" },
+        { hanja: "如", reading: "여", meaning: "같을" }, { hanja: "履", reading: "리", meaning: "밟을" },
+        { hanja: "薄", reading: "박", meaning: "엷을" }, { hanja: "氷", reading: "빙", meaning: "얼음" } ] },
+      { hanja: "亡羊補牢", meaning: "", characters: [
+        { hanja: "亡", reading: "망", meaning: "잃을" }, { hanja: "羊", reading: "양", meaning: "양" },
+        { hanja: "補", reading: "보", meaning: "도울" }, { hanja: "牢", reading: "뢰", meaning: "우리" } ] },
+      { hanja: "死後藥方文", meaning: "", characters: [
+        { hanja: "死", reading: "사", meaning: "죽을" }, { hanja: "後", reading: "후", meaning: "뒤" },
+        { hanja: "藥", reading: "약", meaning: "약" }, { hanja: "方", reading: "방", meaning: "곳" },
+        { hanja: "文", reading: "문", meaning: "글월" } ] },
+      { hanja: "風前燈火", meaning: "", characters: [
+        { hanja: "風", reading: "풍", meaning: "바람" }, { hanja: "前", reading: "전", meaning: "앞" },
+        { hanja: "燈", reading: "등", meaning: "등불" }, { hanja: "火", reading: "화", meaning: "불" } ] },
+      { hanja: "百尺竿頭", meaning: "", characters: [
+        { hanja: "百", reading: "백", meaning: "일백" }, { hanja: "尺", reading: "척", meaning: "자" },
+        { hanja: "竿", reading: "간", meaning: "장대" }, { hanja: "頭", reading: "두", meaning: "머리" } ] },
+      { hanja: "累卵之危", meaning: "", characters: [
+        { hanja: "累", reading: "누", meaning: "쌓을" }, { hanja: "卵", reading: "란", meaning: "알" },
+        { hanja: "之", reading: "지", meaning: "어조사(~하는)" }, { hanja: "危", reading: "위", meaning: "위태" } ] },
+      { hanja: "一觸卽發", meaning: "", characters: [
+        { hanja: "一", reading: "일", meaning: "일" }, { hanja: "觸", reading: "촉", meaning: "닿을" },
+        { hanja: "卽", reading: "즉", meaning: "곧" }, { hanja: "發", reading: "발", meaning: "필" } ] },
+      { hanja: "自重自愛", meaning: "스스로를 소중히 여기고 아끼다.", characters: [
+        { hanja: "自", reading: "자", meaning: "스스로" }, { hanja: "重", reading: "중", meaning: "소중할" },
+        { hanja: "自", reading: "자", meaning: "스스로" }, { hanja: "愛", reading: "애", meaning: "사랑" } ] },
+      { hanja: "改過遷善", meaning: "지난 날의 잘못이나 허물을 고쳐 올바르고 착하게 되다.", characters: [
+        { hanja: "改", reading: "개", meaning: "고칠" }, { hanja: "過", reading: "과", meaning: "잘못" },
+        { hanja: "遷", reading: "천", meaning: "옮길" }, { hanja: "善", reading: "선", meaning: "착할" } ] },
+      { hanja: "他山之石", meaning: "하찮은 남의 말이나 행동도 자신의 지식이나 덕을 닦는 데에 도움이 될 수 있다.", characters: [
+        { hanja: "他", reading: "타", meaning: "다를" }, { hanja: "山", reading: "산", meaning: "산" },
+        { hanja: "之", reading: "지", meaning: "어조사(~의)" }, { hanja: "石", reading: "석", meaning: "돌" } ] },
+      { hanja: "過猶不及", meaning: "지나침이나 모자람이 없는 상태가 중요하다.", characters: [
+        { hanja: "過", reading: "과", meaning: "지나칠" }, { hanja: "猶", reading: "유", meaning: "같을" },
+        { hanja: "不", reading: "불", meaning: "아닐" }, { hanja: "及", reading: "급", meaning: "미칠" } ] },
+      { hanja: "吾日三省吾身, '為人謀而不忠乎?", meaning: "나는 날마다 나 자신을 세 가지로 살피니 남을 위해 일을 도모함에 정성을 다하지 않았는가?", characters: [
+        { hanja: "吾", reading: "오", meaning: "나" }, { hanja: "日", reading: "일", meaning: "날" },
+        { hanja: "三", reading: "삼", meaning: "셋" }, { hanja: "省", reading: "성", meaning: "살필" },
+        { hanja: "吾", reading: "오", meaning: "나" }, { hanja: "身", reading: "신", meaning: "몸" },
+        { hanja: "為", reading: "위", meaning: "위할" }, { hanja: "人", reading: "인", meaning: "사람" },
+        { hanja: "謀", reading: "모", meaning: "도모할" }, { hanja: "而", reading: "이", meaning: "어조사" },
+        { hanja: "不", reading: "불", meaning: "아닐" }, { hanja: "忠", reading: "충", meaning: "정성" },
+        { hanja: "乎", reading: "호", meaning: "어조사" } ] },
+      { hanja: "與朋友交而不信乎? 傳不習乎?'.", meaning: "친구와 더불어 사귐에 믿음이 있게 하지 않았는가? 전하여 받은 것을 익히지 않았는가?", characters: [
+        { hanja: "與", reading: "여", meaning: "더불어" }, { hanja: "朋", reading: "붕", meaning: "벗" },
+        { hanja: "友", reading: "우", meaning: "벗" }, { hanja: "交", reading: "교", meaning: "사귈" },
+        { hanja: "而", reading: "이", meaning: "어조사" }, { hanja: "不", reading: "불", meaning: "아닐" },
+        { hanja: "信", reading: "신", meaning: "믿을" }, { hanja: "乎", reading: "호", meaning: "어조사" },
+        { hanja: "傳", reading: "전", meaning: "전할" }, { hanja: "不", reading: "불", meaning: "아닐" },
+        { hanja: "習", reading: "습", meaning: "익힐" }, { hanja: "乎", reading: "호", meaning: "어조사" } ] }
+    ];
+
+    const additionalCharacters = [
+      { hanja: "我", reading: "아", meaning: "나" }, { hanja: "余", reading: "여", meaning: "나" },
+      { hanja: "己", reading: "기", meaning: "나" }, { hanja: "淺", reading: "천", meaning: "얕을" },
+      { hanja: "不", reading: "불", meaning: "아닐" }, { hanja: "未", reading: "미", meaning: "아닐" },
+      { hanja: "非", reading: "비", meaning: "아닐" }, { hanja: "勿", reading: "물", meaning: "아닐" }
+    ];
+    const allCharacters = [...idioms.flatMap((idiom) => idiom.characters), ...additionalCharacters];
+    const uniqueCharacters = [...new Map(allCharacters.map((c) => [c.hanja, c])).values()];
+    const allPairs = [...new Map(allCharacters.map((c) => [`${c.reading}|${c.meaning}`, c])).values()];
+    const idiomsWithMeaning = idioms.filter((idiom) => idiom.meaning.trim() !== "");
+    const MARKERS = ["1", "2", "3", "4", "5"];
+
+    const el = {
+      card: document.getElementById("card"),
+      prompt: document.getElementById("prompt"),
+      instruction: document.getElementById("instruction"),
+      answers: document.getElementById("answers"),
+      feedback: document.getElementById("feedback"),
+      submit: document.getElementById("submit"),
+      dialog: document.getElementById("vocabulary-dialog"),
+      vocabList: document.getElementById("vocabulary-list")
+    };
+
+    let question = null;
+    let answered = false;
+    let typeBag = [];
+
+    function shuffle(items) {
+      const r = [...items];
+      for (let i = r.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [r[i], r[j]] = [r[j], r[i]];
+      }
+      return r;
+    }
+    const pick = (items) => items[Math.floor(Math.random() * items.length)];
+
+    function choicesWithAnswer(answer, pool, key, count) {
+      const choices = [answer];
+      for (const item of shuffle(pool.filter((p) => key(p) !== key(answer)))) {
+        if (!choices.some((c) => key(c) === key(item))) choices.push(item);
+        if (choices.length === count) break;
+      }
+      return shuffle(choices);
+    }
+
+    const getReading = (idiom) => idiom.characters.map((c) => c.reading).join("");
+    const noteOf = (c) => `${c.meaning} ${c.reading}`;
+    const pairKey = (c) => `${c.reading}|${c.meaning}`;
+
+    /* 한자열을 글자 단위로 그리되, 정답 확인 전에는 풀이를 숨겨 둔다 */
+    function idiomGlyphs(idiom, targetIndex) {
+      const segments = idiom.hanja.match(/[^,?\s]+[,?]?/g) || [];
+      let idx = 0;
+      const html = segments.map((seg) => {
+        const parts = [...seg].map((ch) => {
+          if (ch === "," || ch === "?" || ch === "." || ch === "'") return `<span class="punct">${ch}</span>`;
+          const info = idiom.characters[idx];
+          const cls = idx === targetIndex ? "glyph target" : "glyph";
+          idx += 1;
+          return `<span class="${cls}"><span class="glyph-char">${ch}</span><span class="glyph-note reveal-only" hidden>${noteOf(info)}</span></span>`;
+        });
+        return `<span class="seg">${parts.join("")}</span>`;
+      }).join("");
+      return `<div class="hanja-line">${html}</div>`;
+    }
+
+    function singleGlyph(c, withNoteHidden) {
+      return `<div class="hanja-line"><span class="glyph"><span class="glyph-char">${c.hanja}</span>${
+        withNoteHidden ? `<span class="glyph-note reveal-only" hidden>${noteOf(c)}</span>` : ""}</span></div>`;
+    }
+
+    function idiomSummary(idiom) {
+      return `<div class="prompt-reveal reveal-only" hidden>
+        <p class="prompt-reading">${getReading(idiom)}</p>
+        <p class="prompt-desc">${idiom.meaning || "풀이 없음"}</p>
+      </div>`;
+    }
+
+    function nextType() {
+      if (typeBag.length === 0) typeBag = shuffle(["idiom", "character", "reading", "idiom-meaning", "meaning-idiom"]);
+      return typeBag.pop();
+    }
+
+    function buildQuestion() {
+      const type = nextType();
+      if (type === "idiom") {
+        const idiom = pick(idioms);
+        return { type, idiom, index: Math.floor(Math.random() * idiom.characters.length) };
+      }
+      if (type === "idiom-meaning" || type === "meaning-idiom") return { type, idiom: pick(idiomsWithMeaning) };
+      return { type, character: pick(uniqueCharacters) };
+    }
+
+    /* 선택지: { main, mainClass, detail } 와 정답 위치를 만든다 */
+    function buildOptions(q) {
+      let choices, correct, make;
+      if (q.type === "idiom" || q.type === "character") {
+        const answer = q.type === "idiom" ? q.idiom.characters[q.index] : q.character;
+        choices = choicesWithAnswer(answer, allPairs, pairKey, 5);
+        correct = choices.findIndex((c) => pairKey(c) === pairKey(answer));
+        make = (c) => ({ main: noteOf(c), mainClass: "", detail: `<span class="dh">${c.hanja}</span>` });
+      } else if (q.type === "reading") {
+        choices = choicesWithAnswer(q.character, uniqueCharacters, (c) => c.hanja, 5);
+        correct = choices.findIndex((c) => c.hanja === q.character.hanja);
+        make = (c) => ({ main: c.hanja, mainClass: "hanja", detail: noteOf(c) });
+      } else if (q.type === "idiom-meaning") {
+        choices = choicesWithAnswer(q.idiom, idiomsWithMeaning, (i) => i.meaning, 5);
+        correct = choices.findIndex((i) => i.meaning === q.idiom.meaning);
+        make = (i) => ({ main: i.meaning, mainClass: "", detail: `<span class="dh">${i.hanja}</span>${getReading(i)}` });
+      } else {
+        choices = choicesWithAnswer(q.idiom, idiomsWithMeaning, (i) => i.hanja, 5);
+        correct = choices.findIndex((i) => i.hanja === q.idiom.hanja);
+        make = (i) => ({ main: i.hanja, mainClass: "hanja", detail: `${getReading(i)} | ${i.meaning}` });
+      }
+      return { options: choices.map(make), correct };
+    }
+
+    function renderQuestion() {
+      question = buildQuestion();
+      answered = false;
+      const q = question;
+      const built = buildOptions(q);
+      q.options = built.options;
+      q.correct = built.correct;
+
+      let promptHtml = "";
+      let long = false;
+      if (q.type === "idiom") {
+        long = q.idiom.hanja.length > 8;
+        promptHtml = idiomGlyphs(q.idiom, q.index) + idiomSummary(q.idiom);
+        el.instruction.textContent = `제시된 내용의 ${q.index + 1}번째 한자(밑줄)의 뜻과 음을 구하시오.`;
+      } else if (q.type === "idiom-meaning") {
+        long = q.idiom.hanja.length > 8;
+        promptHtml = idiomGlyphs(q.idiom, -1) + idiomSummary(q.idiom);
+        el.instruction.textContent = "제시된 사자성어의 뜻을 고르시오.";
+      } else if (q.type === "meaning-idiom") {
+        promptHtml = `<p class="meaning-text">${q.idiom.meaning}</p>
+          <div class="prompt-reveal reveal-only" hidden>${idiomGlyphs(q.idiom, -1)}<p class="prompt-reading">${getReading(q.idiom)}</p></div>`;
+        long = q.idiom.hanja.length > 8;
+        el.instruction.textContent = "제시된 뜻에 알맞은 사자성어를 고르시오.";
+      } else if (q.type === "character") {
+        promptHtml = singleGlyph(q.character, true);
+        el.instruction.textContent = "제시된 한자의 뜻과 음을 구하시오.";
+      } else {
+        promptHtml = `<p class="pair-text">${noteOf(q.character)}</p>
+          <div class="prompt-reveal reveal-only" hidden>${singleGlyph(q.character, false)}</div>`;
+        el.instruction.textContent = "제시된 뜻과 음에 해당하는 한자를 구하시오.";
+      }
+      el.prompt.className = long ? "prompt long" : "prompt";
+      el.prompt.innerHTML = promptHtml;
+
+      el.answers.innerHTML = q.options.map((o, i) => `
+        <label class="option">
+          <input type="radio" name="answer" value="${i}">
+          <span class="opt-num">${MARKERS[i]}</span>
+          <span class="opt-main ${o.mainClass}">${o.main}</span>
+          <span class="opt-detail reveal-only" hidden>${o.detail}</span>
+        </label>`).join("");
+
+      el.feedback.textContent = "";
+      el.feedback.className = "feedback";
+      el.submit.textContent = "정답 확인";
+
+      el.card.classList.remove("enter");
+      void el.card.offsetWidth;
+      el.card.classList.add("enter");
+    }
+
+    function checkAnswer() {
+      const selected = el.answers.querySelector('input[name="answer"]:checked');
+      if (!selected) {
+        el.feedback.textContent = "답을 하나 선택해 주세요.";
+        el.feedback.className = "feedback no";
+        return;
+      }
+      const chosen = Number(selected.value);
+      const isCorrect = chosen === question.correct;
+      const labels = [...el.answers.querySelectorAll(".option")];
+      labels.forEach((label, i) => {
+        label.classList.add("is-done");
+        if (i === question.correct) label.classList.add("correct");
+        else if (i === chosen) label.classList.add("wrong");
+        label.querySelector("input").disabled = true;
+      });
+      el.card.querySelectorAll(".reveal-only").forEach((node) => { node.hidden = false; });
+      el.feedback.textContent = isCorrect ? "정답입니다." : `오답입니다. 정답은 ${MARKERS[question.correct]}번입니다.`;
+      el.feedback.className = isCorrect ? "feedback ok" : "feedback no";
+      el.submit.textContent = "다음 문제";
+      answered = true;
+    }
+
+    function renderVocabulary() {
+      el.vocabList.innerHTML = idioms.map((idiom) => `
+        <article class="vocab-entry">
+          <h3>${idiom.hanja}<span class="rd">${getReading(idiom)}</span></h3>
+          <p>${idiom.meaning || "풀이 없음"}</p>
+          <div class="vocab-chars">
+            ${idiom.characters.map((c) => `<span class="vocab-char"><span class="vocab-hanja">${c.hanja}</span> ${noteOf(c)}</span>`).join("")}
+          </div>
+        </article>`).join("") + `
+        <h3 class="vocab-section-title">추가 어휘</h3>
+        ${additionalCharacters.map((character) => `
+          <article class="vocab-entry">
+            <h3>${character.hanja}<span class="rd">${character.reading}</span></h3>
+            <p>${character.meaning}</p>
+          </article>`).join("")}`;
+    }
+
+    el.submit.addEventListener("click", () => {
+      if (answered) { renderQuestion(); return; }
+      checkAnswer();
+    });
+    document.getElementById("open-vocabulary").addEventListener("click", () => el.dialog.showModal());
+    document.getElementById("close-vocabulary").addEventListener("click", () => el.dialog.close());
+    el.dialog.addEventListener("click", (e) => { if (e.target === el.dialog) el.dialog.close(); });
+
+    renderVocabulary();
+    renderQuestion();
+  </script>
+</body>
+</html>
