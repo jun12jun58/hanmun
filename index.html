@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#eef2ef">
+  <meta name="theme-color" content="#f4f5f2">
   <title>사자성어 한자 학습</title>
   <style>
     :root {
@@ -19,6 +19,8 @@
       --good-bg: #edf7f0;
       --bad: #b3423f;
       --bad-bg: #fbeeed;
+      --ease-expo-in: cubic-bezier(0.7, 0, 0.84, 0);
+      --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
       --gap: 8px;
       --pad: 16px;
       --hanja-size: 44px;
@@ -36,19 +38,44 @@
       background: var(--canvas); display: flex; justify-content: center; align-items: flex-start;
     }
     button { font: inherit; color: inherit; }
+    @keyframes fade-in {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes toast-enter {
+      from { opacity: 0; transform: translate(-50%, 18px) scale(.92); }
+      to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+    @keyframes toast-exit {
+      from { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      to { opacity: 0; transform: translate(-50%, 24px) scale(.86); }
+    }
 
-    .page { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: var(--pad); }
+    .page { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: var(--pad); animation: fade-in 360ms ease-out both; }
     .topbar { display: flex; justify-content: space-between; align-items: center; gap: var(--gap); }
+    .top-actions { display: flex; justify-content: flex-end; gap: var(--gap); }
     .brand { margin: 0; font-size: 16px; color: var(--ink); }
     .ghost-button {
       min-height: 40px; padding: 0 var(--pad); border: 1px solid var(--line); border-radius: 10px;
       background: var(--paper); font-size: 14px; cursor: pointer;
+      transition: border-color 180ms ease, color 180ms ease, background-color 180ms ease;
     }
     .ghost-button:hover { border-color: var(--accent); color: var(--accent); }
+
+    .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
+    .mode-button {
+      min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px;
+      background: var(--paper); font-size: 14px; cursor: pointer;
+      transition: border-color 180ms ease, color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+    }
+    .mode-button:hover { border-color: var(--accent); }
+    .mode-button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+    .mode-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
     .quiz-card {
       display: flex; flex-direction: column; gap: 12px; padding: var(--pad);
       border: 1px solid var(--line); border-radius: 16px; background: var(--paper);
+      animation: fade-in 300ms ease-out both;
     }
 
     /* 문제 영역: 정답 확인 후 같은 자리에 풀이가 덧붙는다 */
@@ -56,6 +83,7 @@
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
       min-height: 112px; padding: var(--pad);
       border: 1px solid var(--line); border-radius: 12px; background: var(--soft); text-align: center;
+      animation: fade-in 260ms ease-out both;
     }
     .hanja-line { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 6px 14px; }
     .seg { display: inline-flex; align-items: flex-start; gap: 6px; }
@@ -66,7 +94,7 @@
       font-size: var(--hanja-size); line-height: 1.2;
     }
     .glyph.target .glyph-char { border-bottom-color: var(--accent); }
-    .punct { font-family: var(--hanja-font); font-size: var(--hanja-size); line-height: 1.2; color: var(--muted); }
+    .punct { font-size: calc(var(--hanja-size) * .6); line-height: 1.2; color: var(--muted); }
     .glyph-note { font-size: 12px; line-height: 1.3; color: var(--muted); white-space: nowrap; }
     .prompt.long { --hanja-size: 30px; }
     .meaning-text { margin: 0; font-size: 18px; line-height: 1.55; word-break: keep-all; }
@@ -75,7 +103,8 @@
     .prompt-reading { margin: 0; font-size: 16px; line-height: 1.4; color: var(--accent); }
     .prompt-desc { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); word-break: keep-all; }
 
-    .instruction { margin: 0; font-size: 15px; line-height: 1.5; color: var(--muted); word-break: keep-all; }
+    .question-toolbar { display: flex; justify-content: space-between; align-items: center; gap: var(--gap); }
+    .instruction { flex: 1 1 auto; margin: 0; font-size: 15px; line-height: 1.5; color: var(--muted); word-break: keep-all; }
 
     /* 보기 */
     .answers { display: grid; grid-template-columns: 1fr; gap: var(--gap); }
@@ -83,7 +112,14 @@
       position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 12px; row-gap: 4px; align-items: center;
       padding: 10px 12px; min-height: 52px;
       border: 1px solid var(--line); border-radius: 12px; background: var(--paper); cursor: pointer;
+      animation: fade-in 220ms ease-out both;
+      transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
     }
+    .option:nth-child(2) { animation-delay: 30ms; }
+    .option:nth-child(3) { animation-delay: 60ms; }
+    .option:nth-child(4) { animation-delay: 90ms; }
+    .option:nth-child(5) { animation-delay: 120ms; }
+    .option:hover:not(.is-done) { border-color: var(--accent); background: var(--soft); }
     .option input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
     .option:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
     .option:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -110,26 +146,40 @@
     .option.correct, .option.correct:has(input:checked) { border-color: var(--good); box-shadow: inset 0 0 0 1px var(--good); background: var(--good-bg); }
     .option.wrong, .option.wrong:has(input:checked) { border-color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); background: var(--bad-bg); }
 
-    .feedback { margin: 0; min-height: 20px; font-size: 15px; line-height: 1.4; }
+    .feedback {
+      position: fixed; z-index: 20; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+      width: max-content; max-width: calc(100vw - 32px);
+      margin: 0; padding: 14px 20px; border: 1px solid var(--line); border-radius: 12px;
+      background: var(--paper); box-shadow: 0 8px 28px rgb(31 45 58 / 18%);
+      font-size: 15px; line-height: 1.4; text-align: center; pointer-events: none;
+      transform: translateX(-50%);
+    }
+    .feedback:empty { display: none; }
+    .feedback:not(:empty) { animation: toast-enter 360ms var(--ease-expo-out) both; }
+    .feedback.is-leaving:not(:empty) { animation: toast-exit 300ms var(--ease-expo-in) both; }
     .feedback.ok { color: var(--good); }
     .feedback.no { color: var(--bad); }
-    .actions { display: flex; justify-content: flex-end; }
+    .actions { display: flex; justify-content: flex-end; flex: 0 0 auto; }
     .button {
       min-height: 46px; padding: 0 22px; border: 1px solid var(--ink); border-radius: 10px;
       background: var(--ink); color: var(--paper); font-size: 15px; cursor: pointer;
+      transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
     }
+    .button:hover { border-color: var(--accent); background: var(--accent); }
     .button:focus-visible, .ghost-button:focus-visible, .close-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .reveal-only:not([hidden]) { animation: fade-in 240ms ease-out both; }
 
     /* 단어장 */
     dialog {
       width: min(92vw, 640px); max-height: 85vh; padding: 0; border: 1px solid var(--line); border-radius: 16px;
       background: var(--paper); color: var(--ink); overflow: hidden;
     }
-    dialog[open] { display: flex; flex-direction: column; }
-    dialog::backdrop { background: rgb(20 30 36 / 45%); }
+    dialog[open] { display: flex; flex-direction: column; animation: fade-in 200ms ease-out both; }
+    dialog::backdrop { background: rgb(20 30 36 / 45%); animation: fade-in 200ms ease-out both; }
     .dialog-header { flex: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: 12px var(--pad); border-bottom: 1px solid var(--line); }
     .dialog-header h2 { margin: 0; font-size: 18px; }
     .close-button { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); font-size: 20px; line-height: 1; cursor: pointer; }
+    #close-wrong-notes { width: auto; padding: 0 10px; font-size: 14px; }
     .vocabulary-list { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--gap); padding: var(--pad); overflow-y: auto; }
     .vocab-section-title { margin: 8px 0 0; font-size: 16px; }
     .vocab-entry { padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); }
@@ -140,59 +190,49 @@
     .vocab-char { padding: 4px 8px; border-radius: 8px; background: #e9eeeb; font-size: 13px; line-height: 1.4; }
     .vocab-hanja { font-family: var(--hanja-font); font-size: 16px; }
 
+    .wrong-note-entry { padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); }
+    .wrong-note-entry h3 { margin: 0; font-size: 17px; line-height: 1.45; }
+    .wrong-note-entry p { margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: var(--muted); word-break: keep-all; }
+    .wrong-note-entry .wrong-note-answer { color: var(--accent); }
+    .wrong-note-actions { display: flex; justify-content: flex-end; margin-top: 10px; }
+    .wrong-note-actions button, .wrong-note-toolbar button { min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); cursor: pointer; }
+    .wrong-note-actions button:hover, .wrong-note-toolbar button:hover { border-color: var(--accent); color: var(--accent); }
+    .wrong-note-toolbar { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+    .wrong-note-empty { margin: auto; color: var(--muted); text-align: center; line-height: 1.6; }
     @media (max-width: 400px) {
       :root { --hanja-size: 38px; --pad: 14px; }
       .prompt.long { --hanja-size: 26px; }
+      .topbar { flex-wrap: wrap; }
+      .top-actions { margin-left: auto; }
     }
-
-    /* ===== 플랫 디자인: 테두리·그림자 없이 면과 색으로만 구분 ===== */
-    :root {
-      --canvas: #eef2ef;
-      --soft: #f1f4f2;
-      --fill: #e4eae7;
-      --select: #d5e4de;
-      --good-bg: #dff1e6;
-      --bad-bg: #f8dfdd;
-      --radius: 12px;
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
     }
-    .ghost-button { border: 0; border-radius: var(--radius); background: var(--fill); }
-    .ghost-button:hover { background: var(--accent); color: var(--paper); }
-    .quiz-card { border: 0; border-radius: 16px; }
-    .prompt { border: 0; border-radius: var(--radius); background: var(--soft); }
-    .prompt-reveal { border-top: 0; padding-top: 6px; }
-    .option { border: 0; border-radius: var(--radius); background: var(--soft); }
-    .option:not(.is-done):hover { background: var(--fill); }
-    .option:has(input:checked) { border: 0; box-shadow: none; background: var(--select); }
-    .option.correct, .option.correct:has(input:checked) { border: 0; box-shadow: none; background: var(--good-bg); }
-    .option.wrong, .option.wrong:has(input:checked) { border: 0; box-shadow: none; background: var(--bad-bg); }
-    .opt-num { border: 0; border-radius: 8px; background: var(--fill); }
-    .option:has(input:checked) .opt-num { border: 0; }
-    .option.correct .opt-num, .option.correct:has(input:checked) .opt-num,
-    .option.wrong .opt-num, .option.wrong:has(input:checked) .opt-num { border: 0; }
-    .button { border: 0; border-radius: var(--radius); background: var(--accent); }
-    .button:hover { background: #17504a; }
-    dialog { border: 0; border-radius: 16px; }
-    .dialog-header { border-bottom: 0; background: var(--soft); }
-    .close-button { border: 0; border-radius: 10px; background: var(--fill); }
-    .close-button:hover { background: var(--select); }
-    .vocab-entry { border: 0; border-radius: var(--radius); }
-    .vocab-char { background: var(--fill); }
   </style>
 </head>
 <body>
   <main class="page">
     <header class="topbar">
       <h1 class="brand">사자성어 한자 학습</h1>
-      <button class="ghost-button" id="open-vocabulary" type="button">단어장</button>
+      <div class="top-actions">
+        <button class="ghost-button" id="open-vocabulary" type="button">단어장</button>
+        <button class="ghost-button" id="open-wrong-notes" type="button">틀린 문제</button>
+      </div>
     </header>
+    <nav class="mode-switch" aria-label="학습 모드">
+      <button class="mode-button" type="button" data-mode="mixed" aria-pressed="true">일반 문제</button>
+      <button class="mode-button" type="button" data-mode="character" aria-pressed="false">한자 문제</button>
+    </nav>
     <section class="quiz-card" id="card">
       <div class="prompt" id="prompt"></div>
-      <p class="instruction" id="instruction"></p>
+      <div class="question-toolbar">
+        <p class="instruction" id="instruction"></p>
+        <div class="actions">
+          <button class="button" id="submit" type="button">정답 확인</button>
+        </div>
+      </div>
       <div class="answers" id="answers"></div>
       <p class="feedback" id="feedback" role="status" aria-live="polite"></p>
-      <div class="actions">
-        <button class="button" id="submit" type="button">정답 확인</button>
-      </div>
     </section>
   </main>
 
@@ -202,6 +242,14 @@
       <button class="close-button" id="close-vocabulary" type="button" aria-label="단어장 닫기">×</button>
     </div>
     <div class="vocabulary-list" id="vocabulary-list"></div>
+  </dialog>
+
+  <dialog id="wrong-notes-dialog" aria-labelledby="wrong-notes-title">
+    <div class="dialog-header">
+      <h2 id="wrong-notes-title">틀린 문제 핵심 노트</h2>
+      <button class="close-button" id="close-wrong-notes" type="button" aria-label="오답 노트 닫기">닫기</button>
+    </div>
+    <div class="vocabulary-list" id="wrong-notes-list"></div>
   </dialog>
 
   <script>
@@ -255,10 +303,10 @@
         { hanja: "引", reading: "인", meaning: "끌" }, { hanja: "水", reading: "수", meaning: "물" } ] },
       { hanja: "易地思之", meaning: "상대방의 처지에서 생각해 보다.", characters: [
         { hanja: "易", reading: "역", meaning: "바꿀" }, { hanja: "地", reading: "지", meaning: "처지" },
-        { hanja: "思", reading: "사", meaning: "생각할" }, { hanja: "之", reading: "지", meaning: "그것" } ] },
+        { hanja: "思", reading: "사", meaning: "생각" }, { hanja: "之", reading: "지", meaning: "그것" } ] },
       { hanja: "禮義廉恥", meaning: "예절, 의리, 청렴, 부끄러움을 아는 태도.", characters: [
         { hanja: "禮", reading: "예", meaning: "예절" }, { hanja: "義", reading: "의", meaning: "옳을" },
-        { hanja: "廉", reading: "렴", meaning: "청렴할" }, { hanja: "恥", reading: "치", meaning: "부끄러워할" } ] },
+        { hanja: "廉", reading: "염", meaning: "청렴할" }, { hanja: "恥", reading: "치", meaning: "부끄러워할" } ] },
       { hanja: "辭讓之心", meaning: "겸손하여 남에게 받지 않거나, 남에게 양보하는 마음.", characters: [
         { hanja: "辭", reading: "사", meaning: "사양할" }, { hanja: "讓", reading: "양", meaning: "사양할" },
         { hanja: "之", reading: "지", meaning: "어조사(~하는)" }, { hanja: "心", reading: "심", meaning: "마음" } ] },
@@ -278,7 +326,7 @@
         { hanja: "深", reading: "심", meaning: "깊을" } ] },
       { hanja: "出告反面", meaning: "밖에 나갈 때는 부모님께 가는 곳을 알려드리고 돌아와서는 부모님을 뵙고 귀가했음을 알려드리다.", characters: [
         { hanja: "出", reading: "출", meaning: "나갈" }, { hanja: "告", reading: "곡", meaning: "아뢸" },
-        { hanja: "反", reading: "반", meaning: "돌아킬" }, { hanja: "面", reading: "면", meaning: "뵐" } ] },
+        { hanja: "反", reading: "반", meaning: "돌이킬" }, { hanja: "面", reading: "면", meaning: "뵐" } ] },
       { hanja: "父慈子孝", meaning: "부모는 자식을 사랑하고 자식은 부모님께 효도하다.", characters: [
         { hanja: "父", reading: "부", meaning: "아버지" }, { hanja: "慈", reading: "자", meaning: "사랑" },
         { hanja: "子", reading: "자", meaning: "아들" }, { hanja: "孝", reading: "효", meaning: "효도" } ] },
@@ -321,7 +369,7 @@
       { hanja: "百年偕老", meaning: "부부가 함께 사이좋게 늙어가다.", characters: [
         { hanja: "百", reading: "백", meaning: "일백" }, { hanja: "年", reading: "년", meaning: "해" },
         { hanja: "偕", reading: "해", meaning: "함께" }, { hanja: "老", reading: "로", meaning: "늙을" } ] },
-      { hanja: "吉凶禍福", meaning: "", characters: [
+      { hanja: "吉凶禍福", meaning: "*뜻, 풀이가 존재하지 않음.", characters: [
         { hanja: "吉", reading: "길", meaning: "길할" }, { hanja: "凶", reading: "흉", meaning: "흉할" },
         { hanja: "禍", reading: "화", meaning: "재앙" }, { hanja: "福", reading: "복", meaning: "복" } ] },
       { hanja: "有備無患", meaning: "무엇이든 미리 준비가 되어 있으면 걱정할 것이 없다.", characters: [
@@ -333,7 +381,7 @@
       { hanja: "居安思危", meaning: "편안할 때에도 위험과 곤란이 닥칠 것을 생각하며 잊지 말고 미리 대비해야 한다.", characters: [
         { hanja: "居", reading: "거", meaning: "살" }, { hanja: "安", reading: "안", meaning: "편안할" },
         { hanja: "思", reading: "사", meaning: "생각할" }, { hanja: "危", reading: "위", meaning: "위태로울" } ] },
-      { hanja: "萬全之策", meaning: "실패의 위험이 없는 아주 안전하고 완전한", characters: [
+      { hanja: "萬全之策", meaning: "실패의 위험이 없는 아주 안전하고 완전한 계책", characters: [
         { hanja: "萬", reading: "만", meaning: "일만" }, { hanja: "全", reading: "전", meaning: "온전할" },
         { hanja: "之", reading: "지", meaning: "어조사(~하는)" }, { hanja: "策", reading: "책", meaning: "꾀" } ] },
       { hanja: "人無遠慮, 必有近憂.", meaning: "사람이 멀리 생각하지 않으면 반드시 가까운 근심이 생긴다.", characters: [
@@ -348,23 +396,23 @@
         { hanja: "深", reading: "심", meaning: "깊을" }, { hanja: "淵", reading: "연", meaning: "못" },
         { hanja: "如", reading: "여", meaning: "같을" }, { hanja: "履", reading: "리", meaning: "밟을" },
         { hanja: "薄", reading: "박", meaning: "엷을" }, { hanja: "氷", reading: "빙", meaning: "얼음" } ] },
-      { hanja: "亡羊補牢", meaning: "", characters: [
+      { hanja: "亡羊補牢", meaning: "*풀이가 존재하지 않음.", characters: [
         { hanja: "亡", reading: "망", meaning: "잃을" }, { hanja: "羊", reading: "양", meaning: "양" },
         { hanja: "補", reading: "보", meaning: "도울" }, { hanja: "牢", reading: "뢰", meaning: "우리" } ] },
-      { hanja: "死後藥方文", meaning: "", characters: [
+      { hanja: "死後藥方文", meaning: "*풀이가 존재하지 않음.", characters: [
         { hanja: "死", reading: "사", meaning: "죽을" }, { hanja: "後", reading: "후", meaning: "뒤" },
         { hanja: "藥", reading: "약", meaning: "약" }, { hanja: "方", reading: "방", meaning: "곳" },
         { hanja: "文", reading: "문", meaning: "글월" } ] },
-      { hanja: "風前燈火", meaning: "", characters: [
+      { hanja: "風前燈火", meaning: "*풀이가 존재하지 않음.", characters: [
         { hanja: "風", reading: "풍", meaning: "바람" }, { hanja: "前", reading: "전", meaning: "앞" },
         { hanja: "燈", reading: "등", meaning: "등불" }, { hanja: "火", reading: "화", meaning: "불" } ] },
-      { hanja: "百尺竿頭", meaning: "", characters: [
+      { hanja: "百尺竿頭", meaning: "*풀이가 존재하지 않음.", characters: [
         { hanja: "百", reading: "백", meaning: "일백" }, { hanja: "尺", reading: "척", meaning: "자" },
         { hanja: "竿", reading: "간", meaning: "장대" }, { hanja: "頭", reading: "두", meaning: "머리" } ] },
-      { hanja: "累卵之危", meaning: "", characters: [
+      { hanja: "累卵之危", meaning: "*풀이가 존재하지 않음.", characters: [
         { hanja: "累", reading: "누", meaning: "쌓을" }, { hanja: "卵", reading: "란", meaning: "알" },
         { hanja: "之", reading: "지", meaning: "어조사(~하는)" }, { hanja: "危", reading: "위", meaning: "위태" } ] },
-      { hanja: "一觸卽發", meaning: "", characters: [
+      { hanja: "一觸卽發", meaning: "*풀이가 존재하지 않음.", characters: [
         { hanja: "一", reading: "일", meaning: "일" }, { hanja: "觸", reading: "촉", meaning: "닿을" },
         { hanja: "卽", reading: "즉", meaning: "곧" }, { hanja: "發", reading: "발", meaning: "필" } ] },
       { hanja: "自重自愛", meaning: "스스로를 소중히 여기고 아끼다.", characters: [
@@ -405,8 +453,76 @@
     const allCharacters = [...idioms.flatMap((idiom) => idiom.characters), ...additionalCharacters];
     const uniqueCharacters = [...new Map(allCharacters.map((c) => [c.hanja, c])).values()];
     const allPairs = [...new Map(allCharacters.map((c) => [`${c.reading}|${c.meaning}`, c])).values()];
-    const idiomsWithMeaning = idioms.filter((idiom) => idiom.meaning.trim() !== "");
+    const idiomsWithMeaning = idioms.filter((idiom) => idiom.meaning.trim() !== "" && !idiom.meaning.startsWith("*"));
     const MARKERS = ["1", "2", "3", "4", "5"];
+    const WRONG_NOTES_KEY = "hanmun-wrong-notes-v1";
+    const wrongNotesDialog = document.getElementById("wrong-notes-dialog");
+    const wrongNotesList = document.getElementById("wrong-notes-list");
+
+    function loadWrongNotes() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(WRONG_NOTES_KEY) || "[]");
+        if (!Array.isArray(saved)) return [];
+        return saved.map((note) => {
+          if (note.kind === "character" || note.kind === "idiom") return note;
+          const key = String(note.key || "");
+          let character;
+          if (key.startsWith("character:")) {
+            character = uniqueCharacters.find((item) => item.hanja === key.slice("character:".length));
+          } else if (key.startsWith("reading:")) {
+            character = uniqueCharacters.find((item) => item.hanja === note.answer);
+          } else if (key.startsWith("idiom:")) {
+            const lastColon = key.lastIndexOf(":");
+            const idiom = idioms.find((item) => item.hanja === key.slice("idiom:".length, lastColon));
+            const index = Number(key.slice(lastColon + 1));
+            character = idiom && idiom.characters[index];
+          }
+          if (character) return { key: `character:${character.hanja}`, kind: "character", hanja: character.hanja, meaning: character.meaning, reading: character.reading };
+          const idiomKey = key.startsWith("idiom-meaning:") ? key.slice("idiom-meaning:".length)
+            : key.startsWith("meaning-idiom:") ? key.slice("meaning-idiom:".length) : "";
+          const idiom = idioms.find((item) => item.hanja === idiomKey);
+          if (idiom) return { key: `idiom:${idiom.hanja}`, kind: "idiom", hanja: idiom.hanja, reading: getReading(idiom), explanation: idiom.meaning || "풀이 없음" };
+          return null;
+        }).filter(Boolean);
+      } catch { return []; }
+    }
+    let wrongNotes = loadWrongNotes();
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+    }
+
+    function renderWrongNotes() {
+      if (!wrongNotes.length) {
+        wrongNotesList.innerHTML = '<p class="wrong-note-empty">비어 있음</p>';
+        return;
+      }
+      wrongNotesList.innerHTML = `<div class="wrong-note-toolbar"><button class="wrong-note-clear" type="button">모두 지우기</button></div>` +
+        wrongNotes.map((note) => note.kind === "character"
+          ? `<article class="wrong-note-entry"><h3>${escapeHtml(note.hanja)}</h3><p>${escapeHtml(note.meaning)} ${escapeHtml(note.reading)}</p></article>`
+          : `<article class="wrong-note-entry"><h3>${escapeHtml(note.hanja)}</h3><p>${escapeHtml(note.reading)}</p><p>${escapeHtml(note.explanation)}</p></article>`).join("");
+      wrongNotesList.querySelector(".wrong-note-clear").addEventListener("click", () => { wrongNotes = []; saveWrongNotes(); });
+    }
+
+    function saveWrongNotes() {
+      try { localStorage.setItem(WRONG_NOTES_KEY, JSON.stringify(wrongNotes)); }
+      catch { showFeedback("브라우저 저장 공간을 사용할 수 없습니다.", "feedback no"); }
+      if (wrongNotesDialog.open) renderWrongNotes();
+    }
+
+    function recordWrongAnswer(q) {
+      let note;
+      if (q.type === "idiom" || q.type === "character" || q.type === "reading") {
+        const c = q.type === "idiom" ? q.idiom.characters[q.index] : q.character;
+        note = { key: `character:${c.hanja}`, kind: "character", hanja: c.hanja, meaning: c.meaning, reading: c.reading };
+      } else {
+        note = { key: `idiom:${q.idiom.hanja}`, kind: "idiom", hanja: q.idiom.hanja, reading: getReading(q.idiom), explanation: q.idiom.meaning || "풀이 없음" };
+      }
+      const previous = wrongNotes.findIndex((saved) => saved.key === note.key);
+      if (previous >= 0) wrongNotes[previous] = note;
+      else wrongNotes.unshift(note);
+      saveWrongNotes();
+    }
 
     const el = {
       card: document.getElementById("card"),
@@ -422,6 +538,9 @@
     let question = null;
     let answered = false;
     let typeBag = [];
+    let studyMode = "mixed";
+    let feedbackTimer = null;
+    const modeButtons = [...document.querySelectorAll(".mode-button")];
 
     function shuffle(items) {
       const r = [...items];
@@ -445,6 +564,26 @@
     const getReading = (idiom) => idiom.characters.map((c) => c.reading).join("");
     const noteOf = (c) => `${c.meaning} ${c.reading}`;
     const pairKey = (c) => `${c.reading}|${c.meaning}`;
+
+    function dismissFeedback() {
+      if (!el.feedback.textContent || el.feedback.classList.contains("is-leaving")) return;
+      window.clearTimeout(feedbackTimer);
+      feedbackTimer = null;
+      el.feedback.classList.add("is-leaving");
+    }
+
+    function showFeedback(message, className) {
+      window.clearTimeout(feedbackTimer);
+      el.feedback.className = className;
+      el.feedback.textContent = message;
+      feedbackTimer = window.setTimeout(dismissFeedback, 3000);
+    }
+
+    el.feedback.addEventListener("animationend", (event) => {
+      if (event.animationName !== "toast-exit") return;
+      el.feedback.textContent = "";
+      el.feedback.className = "feedback";
+    });
 
     /* 한자열을 글자 단위로 그리되, 정답 확인 전에는 풀이를 숨겨 둔다 */
     function idiomGlyphs(idiom, targetIndex) {
@@ -476,7 +615,12 @@
     }
 
     function nextType() {
-      if (typeBag.length === 0) typeBag = shuffle(["idiom", "character", "reading", "idiom-meaning", "meaning-idiom"]);
+      if (typeBag.length === 0) {
+        const types = studyMode === "character"
+          ? ["character", "reading"]
+          : ["idiom", "character", "reading", "idiom-meaning", "meaning-idiom"];
+        typeBag = shuffle(types);
+      }
       return typeBag.pop();
     }
 
@@ -556,20 +700,19 @@
           <span class="opt-detail reveal-only" hidden>${o.detail}</span>
         </label>`).join("");
 
-      el.feedback.textContent = "";
-      el.feedback.className = "feedback";
+      dismissFeedback();
       el.submit.textContent = "정답 확인";
     }
 
     function checkAnswer() {
       const selected = el.answers.querySelector('input[name="answer"]:checked');
       if (!selected) {
-        el.feedback.textContent = "답을 하나 선택해 주세요.";
-        el.feedback.className = "feedback no";
+        showFeedback("답을 하나 선택해 주세요.", "feedback no");
         return;
       }
       const chosen = Number(selected.value);
       const isCorrect = chosen === question.correct;
+      if (!isCorrect) recordWrongAnswer(question);
       const labels = [...el.answers.querySelectorAll(".option")];
       labels.forEach((label, i) => {
         label.classList.add("is-done");
@@ -578,8 +721,10 @@
         label.querySelector("input").disabled = true;
       });
       el.card.querySelectorAll(".reveal-only").forEach((node) => { node.hidden = false; });
-      el.feedback.textContent = isCorrect ? "정답입니다." : `오답입니다. 정답은 ${MARKERS[question.correct]}번입니다.`;
-      el.feedback.className = isCorrect ? "feedback ok" : "feedback no";
+      showFeedback(
+        isCorrect ? "정답입니다." : `오답입니다. 정답은 ${MARKERS[question.correct]}번입니다.`,
+        isCorrect ? "feedback ok" : "feedback no"
+      );
       el.submit.textContent = "다음 문제";
       answered = true;
     }
@@ -605,9 +750,25 @@
       if (answered) { renderQuestion(); return; }
       checkAnswer();
     });
+    document.addEventListener("pointerdown", dismissFeedback);
+    document.addEventListener("keydown", dismissFeedback);
+    modeButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        if (studyMode === button.dataset.mode) return;
+        studyMode = button.dataset.mode;
+        typeBag = [];
+        modeButtons.forEach((modeButton) => {
+          modeButton.setAttribute("aria-pressed", String(modeButton === button));
+        });
+        renderQuestion();
+      });
+    });
     document.getElementById("open-vocabulary").addEventListener("click", () => el.dialog.showModal());
     document.getElementById("close-vocabulary").addEventListener("click", () => el.dialog.close());
     el.dialog.addEventListener("click", (e) => { if (e.target === el.dialog) el.dialog.close(); });
+    document.getElementById("open-wrong-notes").addEventListener("click", () => { renderWrongNotes(); wrongNotesDialog.showModal(); });
+    document.getElementById("close-wrong-notes").addEventListener("click", () => wrongNotesDialog.close());
+    wrongNotesDialog.addEventListener("click", (e) => { if (e.target === wrongNotesDialog) wrongNotesDialog.close(); });
 
     renderVocabulary();
     renderQuestion();
